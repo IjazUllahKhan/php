@@ -23,6 +23,8 @@ function findMin($nums){
 
 }
 
+// $result = $num ;
+
 $nums = array(12,43,53,45,34,35,53,63,66,37,77,32);
 
 // foreach($nums as $num){

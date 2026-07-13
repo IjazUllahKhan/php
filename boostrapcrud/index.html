@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern PHP CRUD</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .card { border: none; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .card-header { background: linear-gradient(45deg, #4e73df, #224abe); color: white; border-radius: 15px 15px 0 0 !important; padding: 1.5rem; }
+        .btn-primary { background: #4e73df; border: none; border-radius: 8px; padding: 0.5rem 1.5rem; }
+        .btn-primary:hover { background: #224abe; }
+        .table thead th { background-color: #f8f9fa; border-bottom: 2px solid #e3e6f0; color: #4e73df; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.05rem; }
+        .table tbody tr:hover { background-color: #f1f3f9; transition: 0.3s; }
+        .action-btns .btn { padding: 0.25rem 0.5rem; font-size: 0.875rem; border-radius: 6px; }
+        .search-box { border-radius: 20px; padding-left: 40px; }
+        .search-icon { position: absolute; left: 15px; top: 10px; color: #aab2bd; }
+        .pagination .page-link { border-radius: 5px; margin: 0 2px; color: #4e73df; }
+        .pagination .page-item.active .page-link { background-color: #4e73df; border-color: #4e73df; }
+    </style>
+</head>
+<body>
+
+<div class="container mt-5">
+    <div class="row mb-4 align-items-center">
+        <div class="col-md-6">
+            <h2 class="fw-bold text-dark">User Management</h2>
+            <p class="text-muted">Manage your team members efficiently</p>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#userModal" onclick="resetForm()">
+                <i class="fas fa-plus me-2"></i> Add New User
+            </button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="p-3 border-bottom">
+                <div class="row">
+                    <div class="col-md-4 position-relative">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" id="searchInput" class="form-control search-box" placeholder="Search users..." onkeyup="fetchUsers(1)">
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Position</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody">
+                        <!-- Data will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-3 d-flex justify-content-between align-items-center">
+                <div id="paginationInfo" class="text-muted small"></div>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0" id="pagination">
+                        <!-- Pagination will be loaded here -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Modal -->
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold" id="modalTitle">Add New User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="userForm">
+                <div class="modal-body p-4">
+                    <input type="hidden" id="userId">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Full Name</label>
+                        <input type="text" id="userName" class="form-control" required placeholder="Enter name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Email Address</label>
+                        <input type="email" id="userEmail" class="form-control" required placeholder="Enter email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Phone Number</label>
+                        <input type="text" id="userPhone" class="form-control" placeholder="Enter phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Position</label>
+                        <input type="text" id="userPosition" class="form-control" placeholder="Enter position">
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+    let currentPage = 1;
+
+    document.addEventListener('DOMContentLoaded', () => fetchUsers(1));
+
+    async function fetchUsers(page) {
+        currentPage = page;
+        const search = document.getElementById('searchInput').value;
+        const response = await fetch(`api.php?action=fetch&search=${search}&page=${page}`);
+        const data = await response.json();
+        
+        const tbody = document.getElementById('userTableBody');
+        tbody.innerHTML = data.users.map(user => `
+            <tr>
+                <td class="ps-4 text-muted small">#${user.id}</td>
+                <td><div class="fw-bold text-dark">${user.name}</div></td>
+                <td>${user.email}</td>
+                <td>${user.phone || '-'}</td>
+                <td><span class="badge bg-soft-primary text-primary" style="background-color: #eef2ff;">${user.position || '-'}</span></td>
+                <td class="text-end pe-4 action-btns">
+                    <button class="btn btn-outline-primary btn-sm me-1" onclick="editUser(${user.id})"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="deleteUser(${user.id})"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+
+        updatePagination(data.pages, data.total);
+    }
+
+    function updatePagination(totalPages, totalItems) {
+        const pagination = document.getElementById('pagination');
+        const info = document.getElementById('paginationInfo');
+        
+        info.innerText = `Showing ${totalItems} total users`;
+        
+        let html = '';
+        for (let i = 1; i <= totalPages; i++) {
+            html += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+                <a class="page-link" href="#" onclick="fetchUsers(${i})">${i}</a>
+            </li>`;
+        }
+        pagination.innerHTML = html;
+    }
+
+    function resetForm() {
+        document.getElementById('userForm').reset();
+        document.getElementById('userId').value = '';
+        document.getElementById('modalTitle').innerText = 'Add New User';
+    }
+
+    async function editUser(id) {
+        const response = await fetch(`api.php?action=get&id=${id}`);
+        const user = await response.json();
+        
+        document.getElementById('userId').value = user.id;
+        document.getElementById('userName').value = user.name;
+        document.getElementById('userEmail').value = user.email;
+        document.getElementById('userPhone').value = user.phone;
+        document.getElementById('userPosition').value = user.position;
+        
+        document.getElementById('modalTitle').innerText = 'Edit User';
+        new bootstrap.Modal(document.getElementById('userModal')).show();
+    }
+
+    document.getElementById('userForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('userId').value;
+        const action = id ? 'update' : 'add';
+        const data = {
+            id: id,
+            name: document.getElementById('userName').value,
+            email: document.getElementById('userEmail').value,
+            phone: document.getElementById('userPhone').value,
+            position: document.getElementById('userPosition').value
+        };
+
+        const response = await fetch(`api.php?action=${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+            Swal.fire('Success!', `User ${id ? 'updated' : 'added'} successfully.`, 'success');
+            fetchUsers(currentPage);
+        }
+    };
+
+    async function deleteUser(id) {
+        const result = await Swal.fire({
+            title: 'Are you sure?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#4e73df',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        });
+
+        if (result.isConfirmed) {
+            const response = await fetch(`api.php?action=delete&id=${id}`);
+            if (response.ok) {
+                Swal.fire('Deleted!', 'User has been deleted.', 'success');
+                fetchUsers(currentPage);
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
